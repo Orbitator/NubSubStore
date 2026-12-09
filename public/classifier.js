@@ -141,3 +141,43 @@ export function classify({ price = 0, iapList = null, hasInAppPurchases = null, 
   reasons.push(`${list.length} IAP(s) ohne Abo-Signal${explicitOneTime ? ' (Lifetime/Einmalkauf explizit)' : ''}`);
   return { pricingModel: MODELS.ONE_TIME_IAP, confidence: Math.round(confidence * 100) / 100, reasons, subscriptionItems };
 }
+
+/** „4,99 €“ / „1.099,00 €“ / „$4.99“ → Zahl (oder null). */
+export function parsePrice(s) {
+  const m = String(s ?? '').replace(/\s/g, '').match(/(\d{1,3}(?:[. ]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)/);
+  if (!m) return null;
+  let t = m[1];
+  t = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : null;
+}
+
+// Rangfolge der Freischalt-Kandidaten (niedriger Index = wichtiger)
+const UNLOCK_TIERS = [
+  /lifetime|lebenslang|dauerhaft|einmal(?:ig|kauf)|one[- ]?time|forever|für immer|permanent/i,
+  /vollversion|full (version|app)|freischalt|unlock|alle (features|funktionen|inhalte)|all (features|access)|komplett/i,
+  /premium|\bpro\b|plus|upgrade|professional|advanced|erweitert/i,
+  /werbefrei|werbung (entfernen|deaktivieren)|remove ads|ad-?free|keine werbung|anzeigen (entfernen|ausschalten)|no ?ads?/i,
+];
+
+/**
+ * Ermittelt den Preis der einmaligen Freischaltung (für ONE_TIME_IAP).
+ * Bevorzugt Lifetime/Vollversion/Pro-Freischaltungen, sonst den günstigsten Nicht-Verbrauchs-IAP.
+ * @returns {{price:number, formatted:string, title:string}|null}
+ */
+export function unlockPrice(iapList = []) {
+  const items = (iapList || [])
+    .filter((i) => i?.title && !CONSUMABLE_RE.test(i.title))
+    .map((i) => ({ ...i, value: parsePrice(i.price) }))
+    .filter((i) => i.value != null && i.value > 0);
+  if (!items.length) return null;
+  const pick = (arr) => arr.reduce((a, b) => (b.value < a.value ? b : a));
+  let best = null;
+  for (const re of UNLOCK_TIERS) {
+    // Paket-/Theme-Käufe zählen nicht als Freischaltung der ganzen App
+    const hits = items.filter((i) => re.test(i.title) && !/paket|pack\b|theme|themen|skin/i.test(i.title));
+    if (hits.length) { best = pick(hits); break; }
+  }
+  best ??= pick(items);
+  return { price: best.value, formatted: String(best.price).replace(/ /g, ' '), title: best.title };
+}

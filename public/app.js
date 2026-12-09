@@ -1,6 +1,6 @@
 // NoSubStore – Frontend-Logik
 import * as db from './db.js';
-import { MODELS, MODEL_LABELS, isSubscriptionTitle } from './classifier.js';
+import { MODELS, MODEL_LABELS, isSubscriptionTitle, unlockPrice } from './classifier.js';
 import { staticLookup } from './itunes.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -27,6 +27,10 @@ const effectiveModel = (a) => state.user.get(a.trackId)?.override || a.pricingMo
 const isFav = (a) => !!state.user.get(a.trackId)?.favorite;
 
 function indexApp(a) {
+  // Preis der einmaligen In-App-Freischaltung; Gesamtpreis = Kaufpreis + Freischaltung
+  const u = effectiveModel(a) === MODELS.ONE_TIME_IAP ? unlockPrice(a.iapList) : null;
+  a._unlock = u;
+  a._total = (a.price || 0) + (u?.price || 0);
   a._search = `${a.trackName} ${a.artistName} ${a.description || ''}`.toLocaleLowerCase('de');
   return a;
 }
@@ -58,8 +62,8 @@ async function loadData({ forceCatalog = false } = {}) {
     info = `Fehler: ${e.message}`;
   }
   const [apps, user] = await Promise.all([db.getAll('apps'), db.getAll('userdata')]);
-  state.apps = apps.map(indexApp);
   state.user = new Map(user.map((u) => [u.trackId, u]));
+  state.apps = apps.map(indexApp);
   $('#catalog-info').textContent = info;
   buildGenreOptions();
   buildModelFilters();
@@ -110,7 +114,7 @@ function applyFilters() {
     if (f.genre && a.primaryGenreName !== f.genre) return false;
     if (f.platform && !(a.supportedDevices || []).includes(f.platform)) return false;
     if (f.rating && (a.averageUserRating || 0) < f.rating) return false;
-    if ((a.price || 0) > maxPrice) return false;
+    if (a._total > maxPrice) return false;
     if (f.onlyFav && !isFav(a)) return false;
     if (f.minConf && !state.user.get(a.trackId)?.override && (a.confidence || 0) < 0.8) return false;
     return terms.every((t) => a._search.includes(t));
@@ -118,7 +122,7 @@ function applyFilters() {
   const cmp = {
     rating: (a, b) => (b.averageUserRating - a.averageUserRating) || (b.userRatingCount - a.userRatingCount),
     count: (a, b) => b.userRatingCount - a.userRatingCount,
-    price: (a, b) => (a.price - b.price) || (b.userRatingCount - a.userRatingCount),
+    price: (a, b) => (a._total - b._total) || (b.userRatingCount - a.userRatingCount),
     name: (a, b) => a.trackName.localeCompare(b.trackName, 'de'),
   }[f.sort];
   // Bei „Beste Bewertung“ Apps mit sehr wenigen Bewertungen nach hinten
@@ -158,11 +162,18 @@ function render() {
     el.querySelector('.name').textContent = a.trackName;
     el.querySelector('.artist').textContent = a.artistName;
     el.querySelector('.genre').textContent = `${a.primaryGenreName || ''} · ${(a.supportedDevices || []).join(' / ') || '–'}`;
-    el.querySelector('.stats').textContent = a.userRatingCount
-      ? `★ ${fmtRating.format(a.averageUserRating)} (${fmtNum.format(a.userRatingCount)})`
+    el.querySelector('.stats').innerHTML = a.userRatingCount
+      ? `<span class="rating">★ ${fmtRating.format(a.averageUserRating)}</span> (${fmtNum.format(a.userRatingCount)})`
       : 'Noch keine Bewertungen';
     el.querySelector('.badge').outerHTML = badge(a);
     el.querySelector('.price').textContent = a.formattedPrice;
+    if (a._unlock) {
+      const iap = document.createElement('span');
+      iap.className = 'iap-price';
+      iap.title = `In-App-Freischaltung: ${a._unlock.title}`;
+      iap.textContent = `+ ${a._unlock.formatted} In-App`;
+      el.querySelector('.price').after(iap);
+    }
     const fav = el.querySelector('.fav');
     fav.textContent = isFav(a) ? '★' : '☆';
     fav.classList.toggle('on', isFav(a));
@@ -186,7 +197,7 @@ function openModal(a) {
       <div>
         <h2>${esc(a.trackName)}</h2>
         <p>${esc(a.artistName)} · ${esc(a.primaryGenreName)}</p>
-        <p>${a.userRatingCount ? `★ ${fmtRating.format(a.averageUserRating)} · ${fmtNum.format(a.userRatingCount)} Bewertungen` : 'Noch keine Bewertungen'} · ${esc(a.formattedPrice)} · ${esc((a.supportedDevices || []).join(' / '))}</p>
+        <p>${a.userRatingCount ? `<span class="rating">★ ${fmtRating.format(a.averageUserRating)}</span> · ${fmtNum.format(a.userRatingCount)} Bewertungen` : 'Noch keine Bewertungen'} · ${esc(a.formattedPrice)}${a._unlock ? ` <span class="iap-price">+ ${esc(a._unlock.formatted)} In-App (${esc(a._unlock.title)})</span>` : ''} · ${esc((a.supportedDevices || []).join(' / '))}</p>
         <p>${badge(a)} ${u.override ? `<span class="muted">(automatisch: ${MODEL_LABELS[a.pricingModel]})</span>` : `<span class="muted">Konfidenz ${Math.round((a.confidence || 0) * 100)} %</span>`}</p>
       </div>
     </div>
@@ -250,6 +261,8 @@ const stripIndex = ({ _search, ...rest }) => rest;
 async function setUser(trackId, patch) {
   const next = await db.updateUserData(trackId, patch);
   if (next) state.user.set(trackId, next); else state.user.delete(trackId);
+  const app = state.apps.find((a) => a.trackId === trackId);
+  if (app) indexApp(app); // Freischaltpreis hängt von der (ggf. überschriebenen) Einstufung ab
   refreshAfterChange();
 }
 

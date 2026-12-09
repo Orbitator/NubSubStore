@@ -1,6 +1,6 @@
 // Unit-Tests für die Klassifizierungs-Engine (ohne Test-Framework).
 import assert from 'node:assert/strict';
-import { classify, isSubscriptionTitle, MODELS } from '../public/classifier.js';
+import { classify, isSubscriptionTitle, MODELS, unlockPrice, parsePrice } from '../public/classifier.js';
 
 const iap = (...titles) => titles.map((title) => ({ title, price: '9,99 €' }));
 let passed = 0;
@@ -80,5 +80,13 @@ test('viele Premium-Varianten zum gleichen Preis → SUBSCRIPTION', () => {
 });
 test('verschiedene Einmal-Pakete bleiben ONE_TIME_IAP', () => {
   assert.equal(classify({ price: 0, iapList: priced(['Wörterbuch Pro Offline', '14,99 €'], ['Wörterbuch Pro', '9,99 €'], ['Wörterbuch Offline', '9,99 €']) }).pricingModel, MODELS.ONE_TIME_IAP);
+});
+test('Freischaltpreis: Lifetime bevorzugt, Münzen/Trinkgeld ignoriert', () => {
+  assert.equal(parsePrice('1.099,00\u00a0€'), 1099);
+  assert.equal(parsePrice('4,99 €'), 4.99);
+  assert.equal(unlockPrice(priced(['Lifetime', '29,99 €'], ['Sound Pack', '2,99 €'], ['Trinkgeld', '0,99 €'])).price, 29.99);
+  assert.equal(unlockPrice(priced(['Pro-Freischaltung', '9,99 €'], ['Synth Pack', '2,99 €'])).price, 9.99);
+  assert.equal(unlockPrice(priced(['100 Münzen', '0,99 €'])), null);
+  assert.equal(unlockPrice(priced(['Vollversion', '2,99 €'], ['Premium-Themen-Paket', '0,99 €'], ['Theme-Editor', '0,99 €'])).price, 2.99);
 });
 console.log(`${passed} Tests bestanden`);

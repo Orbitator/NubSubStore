@@ -1,5 +1,5 @@
 // Service Worker: App-Shell und Katalog offline verfügbar halten (Network-first, Cache als Fallback).
-const CACHE = 'nosubstore-v2';
+const CACHE = 'nosubstore-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'db.js', 'classifier.js', 'itunes.js', 'data/apps.json'];
 
 self.addEventListener('install', (e) => {

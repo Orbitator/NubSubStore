@@ -44,7 +44,7 @@ a { color: var(--accent); }
 .topbar {
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  min-height: 64px; padding: 10px 20px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+  min-height: 64px; padding: 10px max(20px, calc((100% - 1360px) / 2)); background: color-mix(in srgb, var(--panel) 88%, transparent);
   backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
 }
 /* Icon und Titel bilden eine vertikal zentrierte Einheit */

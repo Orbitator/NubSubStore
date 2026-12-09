@@ -166,6 +166,9 @@ legend { margin-bottom: 6px; }
 .m-head p { margin: 3px 0; color: var(--muted); }
 .m-section { margin-top: 18px; }
 .m-section h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
+.info-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
+.info-grid dt { color: var(--muted); }
+.info-grid dd { margin: 0; font-weight: 600; }
 .desc { white-space: pre-wrap; font-size: 14px; max-height: 220px; overflow: auto; padding-right: 6px; }
 .iap-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .iap-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); }

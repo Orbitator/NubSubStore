@@ -1,7 +1,7 @@
 // NoSubApps – Frontend-Logik
 import * as db from './db.js';
 import { MODELS, isSubscriptionTitle, unlockPrice } from './classifier.js';
-import { staticLookup } from './itunes.js';
+import { staticLookup, lookupRaw } from './itunes.js';
 import { primaryId, secondaryIds, isSubgenreOf, genreName, genrePath } from './genres.js';
 import { t, lang, locale, LANGS, setLang, translateDom, modelLabel, modelShort, genreLabel, reasonLabel } from './i18n.js';
 
@@ -235,9 +235,13 @@ function openModal(a) {
         <h2>${esc(a.trackName)}</h2>
         <p>${esc(a.artistName)} · ${esc(genreLabel(a.primaryGenreName))}</p>
         <p>${a.userRatingCount ? `<span class="rating">★ ${fmtRating.format(a.averageUserRating)}</span> · ${t('m.ratings', { n: fmtNum.format(a.userRatingCount) })}` : t('card.noratings')} · ${esc(priceLabel(a))}${a._unlock ? ` <span class="iap-price">+ ${esc(a._unlock.formatted)} ${t('iap.suffix')} (${esc(a._unlock.title)})</span>` : ''} · ${esc((a.supportedDevices || []).join(' / '))}</p>
-        <p>${badge(a)} ${u.override ? `<span class="muted">${t('m.auto', { m: modelLabel(a.pricingModel) })}</span>` : `<span class="muted">${t('badge.conf', { p: Math.round((a.confidence || 0) * 100) })}</span>`}</p>
-        <p class="muted">${t('m.released', { d: fmtDate(a.releaseDate) })} · ${t('m.updated', { d: fmtDate(a.currentVersionReleaseDate) })}</p>
+        <p>${badge(a)} ${u.override ? `<span class="muted">${t('m.auto', { m: modelLabel(a.pricingModel) })}</span>` : `<span class="muted">${t('badge.conf', { p: Math.round((a.confidence || 0) * 100) })}</span>`}</p></p>
       </div>
+    </div>
+
+    <div class="m-section">
+      <h3>${t('m.info')}</h3>
+      <dl class="info-grid" id="m-info">${infoRows(a)}</dl>
     </div>
 
     <div class="m-section">
@@ -292,9 +296,35 @@ function openModal(a) {
     refreshAfterChange();
   });
   if (!$('#modal').open) $('#modal').showModal();
+  if (!a.releaseDate || !a.currentVersionReleaseDate) fillMissingMeta(a);
 }
 
 const stripIndex = ({ _search, ...rest }) => rest;
+
+function infoRows(a) {
+  const rows = [[t('m.release'), fmtDate(a.releaseDate)], [t('m.lastupdate'), fmtDate(a.currentVersionReleaseDate)]];
+  if (a.version) rows.push([t('m.version'), esc(a.version)]);
+  return rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('');
+}
+
+/** Ergänzt fehlende Datums-/Versionsangaben direkt von der iTunes API und speichert sie lokal. */
+async function fillMissingMeta(a) {
+  try {
+    const m = await lookupRaw(a.trackId);
+    if (!m) return;
+    Object.assign(a, {
+      releaseDate: a.releaseDate || m.releaseDate || null,
+      currentVersionReleaseDate: m.currentVersionReleaseDate || a.currentVersionReleaseDate || null,
+      version: m.version || a.version || null,
+      primaryGenreId: a.primaryGenreId || (m.primaryGenreId ? Number(m.primaryGenreId) : null),
+      genreIds: a.genreIds?.length ? a.genreIds : (m.genreIds || []).map(Number),
+    });
+    indexApp(a);
+    await db.put('apps', stripIndex(a));
+    const el = document.getElementById('m-info');
+    if (el && $('#modal').open) el.innerHTML = infoRows(a);
+  } catch { /* offline o. ä.: Anzeige bleibt „–“ */ }
+}
 
 async function setUser(trackId, patch) {
   const next = await db.updateUserData(trackId, patch);

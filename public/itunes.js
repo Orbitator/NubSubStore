@@ -62,6 +62,12 @@ function toRecord(m) {
   };
 }
 
+/** Rohdaten einer App von der iTunes Lookup API (für fehlende Felder wie Datum/Version). */
+export async function lookupRaw(trackId) {
+  const data = await jsonp(`https://itunes.apple.com/lookup?id=${trackId}&country=de&lang=de_de`);
+  return (data.results || [])[0] || null;
+}
+
 export async function staticLookup(query, trackId, limit = 5) {
   const url = trackId
     ? `https://itunes.apple.com/lookup?id=${trackId}&country=de&lang=de_de`

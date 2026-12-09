@@ -78,6 +78,7 @@ async function loadData({ forceCatalog = false } = {}) {
   $('#catalog-info').textContent = info;
   buildGenreOptions();
   buildSubgenreOptions();
+  buildPlatformFilters();
   buildModelFilters();
   applyFilters();
 }
@@ -94,6 +95,24 @@ function buildModelFilters() {
       <input type="checkbox" value="${m}" ${state.filters.models.has(m) ? 'checked' : ''}>
       <span class="dot m-${m}"></span>${modelLabel(m)}<span class="n">${fmtNum.format(counts[m] || 0)}</span>
     </label>`).join('');
+}
+
+// Plattform-Filter: „optimiert“ = eigene Screenshots (siehe lib/appstore.js detectDevices)
+const has = (a, d) => (a.supportedDevices || []).includes(d);
+const PLATFORMS = {
+  ipad: (a) => has(a, 'iPad'),
+  both: (a) => has(a, 'iPhone') && has(a, 'iPad'),
+  iphoneOnly: (a) => has(a, 'iPhone') && !has(a, 'iPad'),
+  ipadOnly: (a) => has(a, 'iPad') && !has(a, 'iPhone'),
+  duo: (a) => has(a, 'iPhone Duo'),
+};
+
+function buildPlatformFilters() {
+  const f = state.filters;
+  const counts = Object.fromEntries(Object.entries(PLATFORMS).map(([k, fn]) => [k, state.apps.filter(fn).length]));
+  const row = (v, label, n) => `<label class="check"><input type="radio" name="platform" value="${v}" ${f.platform === v ? 'checked' : ''}> ${esc(label)}${n == null ? '' : `<span class="n">${fmtNum.format(n)}</span>`}</label>`;
+  $('#platform-filters').innerHTML = row('', t('f.platform.all'), state.apps.length) +
+    Object.keys(PLATFORMS).map((k) => row(k, t(`pf.${k}`), counts[k])).join('');
 }
 
 function buildGenreOptions() {
@@ -129,7 +148,7 @@ function syncFilterControls() {
   $('#q').value = f.q;
   $('#genre').value = f.genre;
   buildSubgenreOptions();
-  document.querySelector(`input[name="platform"][value="${f.platform}"]`).checked = true;
+  buildPlatformFilters();
   $('#rating').value = String(f.rating);
   $('#mincount').value = String(f.minCount);
   $('#maxprice').value = f.maxPrice;
@@ -147,7 +166,7 @@ function applyFilters() {
     if (!f.models.has(effectiveModel(a))) return false;
     if (f.genre && a.primaryGenreName !== f.genre) return false;
     if (f.subgenre && !a._sub.includes(Number(f.subgenre))) return false;
-    if (f.platform && !(a.supportedDevices || []).includes(f.platform)) return false;
+    if (f.platform && !PLATFORMS[f.platform](a)) return false;
     if (f.rating && (a.averageUserRating || 0) < f.rating) return false;
     if (f.minCount && (a.userRatingCount || 0) < f.minCount) return false;
     if (a._total > maxPrice) return false;
@@ -533,7 +552,7 @@ function bindEvents() {
   });
   $('#genre').addEventListener('change', (e) => { f.genre = e.target.value; f.subgenre = ''; buildSubgenreOptions(); applyFilters(); });
   $('#subgenre').addEventListener('change', (e) => { f.subgenre = e.target.value; applyFilters(); });
-  document.querySelectorAll('input[name="platform"]').forEach((r) => r.addEventListener('change', (e) => { f.platform = e.target.value; applyFilters(); }));
+  $('#platform-filters').addEventListener('change', (e) => { f.platform = e.target.value; applyFilters(); });
   $('#rating').addEventListener('change', (e) => { f.rating = Number(e.target.value); applyFilters(); });
   $('#mincount').addEventListener('change', (e) => { f.minCount = Number(e.target.value); applyFilters(); });
   $('#maxprice').addEventListener('change', (e) => { f.maxPrice = e.target.value; applyFilters(); });

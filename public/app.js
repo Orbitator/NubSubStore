@@ -23,7 +23,7 @@ const state = {
 };
 
 function defaultFilters() {
-  return { q: '', models: new Set(DEFAULT_MODELS), genre: '', subgenre: '', platform: '', rating: 0, maxPrice: '', sort: 'rating', onlyFav: false, minConf: false };
+  return { q: '', models: new Set(DEFAULT_MODELS), genre: '', subgenre: '', platform: '', rating: 0, minCount: 0, maxPrice: '', sort: 'rating', onlyFav: false, minConf: false };
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -130,8 +130,8 @@ function syncFilterControls() {
   $('#genre').value = f.genre;
   buildSubgenreOptions();
   document.querySelector(`input[name="platform"][value="${f.platform}"]`).checked = true;
-  $('#rating').value = f.rating;
-  $('#rating-out').textContent = f.rating ? t('f.rating.from', { v: fmtRating.format(f.rating) }) : t('f.rating.any');
+  $('#rating').value = String(f.rating);
+  $('#mincount').value = String(f.minCount);
   $('#maxprice').value = f.maxPrice;
   $('#sort').value = f.sort;
   $('#only-fav').checked = f.onlyFav;
@@ -149,6 +149,7 @@ function applyFilters() {
     if (f.subgenre && !a._sub.includes(Number(f.subgenre))) return false;
     if (f.platform && !(a.supportedDevices || []).includes(f.platform)) return false;
     if (f.rating && (a.averageUserRating || 0) < f.rating) return false;
+    if (f.minCount && (a.userRatingCount || 0) < f.minCount) return false;
     if (a._total > maxPrice) return false;
     if (f.onlyFav && !isFav(a)) return false;
     if (f.minConf && !state.user.get(a.trackId)?.override && (a.confidence || 0) < 0.8) return false;
@@ -266,7 +267,7 @@ function openModal(a) {
       </div>
     </div>
 
-    ${a.description ? `<div class="m-section"><h3>${t('m.desc')}</h3><div class="desc">${esc(a.description)}</div></div>` : ''}
+    ${a.description ? `<div class="m-section"><div class="shots-head"><h3>${t('m.desc')}</h3>${needsTranslation(a.description) ? `<a class="btn small ghost" target="_blank" rel="noopener" href="${esc(translateUrl(a.description))}">${t('m.translate')}</a>` : ''}</div><div class="desc">${esc(a.description)}</div></div>` : ''}
 
     <div class="m-actions">
       <button class="btn ${u.favorite ? '' : 'primary'}" id="m-fav">${u.favorite ? t('m.fav.remove') : t('m.fav.add')}</button>
@@ -336,6 +337,17 @@ function stepShot(d) {
   const n = shotState.i + d;
   if (n >= 0 && n < shotState.list.length) { shotState.i = n; showShot(); }
 }
+
+// Grobe Spracherkennung der Beschreibung (Apple liefert Englisch, wenn der Entwickler keinen deutschen Text hat)
+const DE_WORDS = /\b(und|der|die|das|mit|für|nicht|ist|deine?|ihre?|eine?n?|auf|zu|von|werden|kannst|können)\b/gi;
+const EN_WORDS = /\b(the|and|with|for|your|you|is|are|to|of|this|that|can|from|will)\b/gi;
+function needsTranslation(text) {
+  const de = (text.match(DE_WORDS) || []).length;
+  const en = (text.match(EN_WORDS) || []).length;
+  const textLang = de > en ? 'de' : 'en';
+  return textLang !== lang;
+}
+const translateUrl = (text) => `https://translate.google.com/?sl=auto&tl=${lang}&op=translate&text=${encodeURIComponent(text.slice(0, 4500))}`;
 
 function infoRows(a) {
   const rows = [[t('m.release'), fmtDate(a.releaseDate)], [t('m.lastupdate'), fmtDate(a.currentVersionReleaseDate)]];
@@ -513,8 +525,8 @@ function initTheme() {
 
 function bindEvents() {
   const f = state.filters;
-  let t;
-  $('#q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; applyFilters(); }, 80); });
+  let qTimer; // nicht „t“ nennen – t() ist die Übersetzungsfunktion
+  $('#q').addEventListener('input', (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { f.q = e.target.value; applyFilters(); }, 80); });
   $('#model-filters').addEventListener('change', (e) => {
     if (e.target.checked) f.models.add(e.target.value); else f.models.delete(e.target.value);
     applyFilters();
@@ -522,11 +534,8 @@ function bindEvents() {
   $('#genre').addEventListener('change', (e) => { f.genre = e.target.value; f.subgenre = ''; buildSubgenreOptions(); applyFilters(); });
   $('#subgenre').addEventListener('change', (e) => { f.subgenre = e.target.value; applyFilters(); });
   document.querySelectorAll('input[name="platform"]').forEach((r) => r.addEventListener('change', (e) => { f.platform = e.target.value; applyFilters(); }));
-  $('#rating').addEventListener('input', (e) => {
-    f.rating = Number(e.target.value);
-    $('#rating-out').textContent = f.rating ? t('f.rating.from', { v: fmtRating.format(f.rating) }) : t('f.rating.any');
-    applyFilters();
-  });
+  $('#rating').addEventListener('change', (e) => { f.rating = Number(e.target.value); applyFilters(); });
+  $('#mincount').addEventListener('change', (e) => { f.minCount = Number(e.target.value); applyFilters(); });
   $('#maxprice').addEventListener('change', (e) => { f.maxPrice = e.target.value; applyFilters(); });
   $('#sort').addEventListener('change', (e) => { f.sort = e.target.value; applyFilters(); });
   $('#only-fav').addEventListener('change', (e) => { f.onlyFav = e.target.checked; applyFilters(); });
@@ -592,7 +601,10 @@ function bindEvents() {
 function initI18n() {
   translateDom();
   translateDom($('#card-tpl').content);
-  $('#rating-out').textContent = t('f.rating.any');
+  $('#rating').innerHTML = [[0, t('f.rating.any')], ...[3, 3.5, 4, 4.5].map((v) => [v, t('f.rating.from', { v: fmtRating.format(v) })])]
+    .map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+  $('#mincount').innerHTML = [[0, t('f.mincount.any')], ...[5, 20, 100, 1000, 10000].map((n) => [n, t('f.mincount.from', { n: fmtNum.format(n) })])]
+    .map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
   $('#maxprice').innerHTML = [['', t('f.maxprice.any')], ['0', t('f.maxprice.free')],
     ...[2, 5, 10, 20, 50].map((v) => [String(v), t('f.maxprice.upto', { v: fmtCur.format(v) })])]
     .map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');

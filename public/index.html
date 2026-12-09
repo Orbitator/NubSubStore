@@ -55,18 +55,24 @@
       </div>
 
       <fieldset class="field">
-        <legend data-i18n="f.platform">Plattform</legend>
+        <legend data-i18n="f.platform" data-i18n-title="f.platform.hint">Plattform</legend>
         <div class="segmented" role="radiogroup">
           <label><input type="radio" name="platform" value="" checked><span data-i18n="f.platform.all">Alle</span></label>
           <label><input type="radio" name="platform" value="iPhone"><span>iPhone</span></label>
           <label><input type="radio" name="platform" value="iPhone Duo"><span>iPhone Duo</span></label>
           <label><input type="radio" name="platform" value="iPad"><span>iPad</span></label>
         </div>
+        <p class="hint" data-i18n="f.platform.hint"></p>
       </fieldset>
 
       <div class="field">
-        <label for="rating"><span data-i18n="f.rating">Mindestbewertung</span>: <output id="rating-out"></output></label>
-        <input id="rating" type="range" min="0" max="5" step="0.5" value="0">
+        <label for="rating" data-i18n="f.rating">Mindestbewertung</label>
+        <select id="rating"></select>
+      </div>
+
+      <div class="field">
+        <label for="mincount" data-i18n="f.mincount">Mindestanzahl Bewertungen</label>
+        <select id="mincount"></select>
       </div>
 
       <div class="field">

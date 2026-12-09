@@ -22,12 +22,19 @@ function jsonp(url, timeout = 12000) {
 }
 
 function devices(m) {
+  // wie lib/appstore.js: optimiert = eigene Screenshots für das Gerät
+  const sd = m.supportedDevices || [];
   const set = new Set();
-  for (const d of m.supportedDevices || []) {
-    if (/^iPhone/i.test(d)) set.add('iPhone');
-    if (/^iPhoneDuo/i.test(d)) set.add('iPhone Duo'); // faltbares iPhone (eigene Geräteklasse)
-    if (/^iPad/i.test(d)) set.add('iPad');
+  if (m.screenshotUrls?.length || m.ipadScreenshotUrls?.length) {
+    if (m.screenshotUrls?.length) set.add('iPhone');
+    if (m.ipadScreenshotUrls?.length) set.add('iPad');
+  } else {
+    for (const d of sd) {
+      if (/^iPhone/i.test(d)) set.add('iPhone');
+      if (/^iPad/i.test(d)) set.add('iPad');
+    }
   }
+  if (set.has('iPhone') && sd.some((d) => /^iPhoneDuo/i.test(d))) set.add('iPhone Duo');
   if (m.kind === 'mac-software') set.add('Mac');
   return [...set];
 }

@@ -1,6 +1,7 @@
 // NoSubStore – Frontend-Logik
 import * as db from './db.js';
 import { MODELS, MODEL_LABELS, isSubscriptionTitle } from './classifier.js';
+import { staticLookup } from './itunes.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const PAGE_SIZE = 60;
@@ -264,11 +265,39 @@ function refreshAfterChange() {
 // Live-Check
 // ---------------------------------------------------------------------------
 
+let apiAvailable = null; // null = unbekannt, false = statisches Hosting (z. B. GitHub Pages)
+
 async function liveLookup(query) {
-  const res = await fetch(`api/lookup?query=${encodeURIComponent(query)}&limit=5`);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data.apps || [];
+  if (apiAvailable !== false) {
+    try {
+      const res = await fetch(`api/lookup?query=${encodeURIComponent(query)}&limit=5`);
+      const isJson = (res.headers.get('content-type') || '').includes('json');
+      if (isJson) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status !== 404 || data.error?.includes('App')) {
+          apiAvailable = true;
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          return data.apps || [];
+        }
+      }
+      apiAvailable = false;
+    } catch (e) {
+      if (apiAvailable) throw e;
+      apiAvailable = false;
+    }
+  }
+  // Statische Version: Katalog bevorzugen, sonst Metadaten direkt von der iTunes API
+  const m = String(query).match(/id(\d{6,12})\b/) || String(query).trim().match(/^(\d{6,12})$/);
+  const id = m ? Number(m[1]) : null;
+  if (id) {
+    const known = state.apps.find((a) => a.trackId === id && a.pricingModel !== MODELS.UNKNOWN);
+    if (known) return [stripIndex(known)];
+  }
+  const found = await staticLookup(query, id);
+  return found.map((r) => {
+    const known = state.apps.find((a) => a.trackId === r.trackId && a.pricingModel !== MODELS.UNKNOWN);
+    return known ? stripIndex(known) : r;
+  });
 }
 
 async function onLiveSubmit(e) {
@@ -292,13 +321,16 @@ async function onLiveSubmit(e) {
     }
     buildGenreOptions();
     status.className = 'status ok';
+    const note = apiAvailable === false && apps.some((a) => a.pricingModel === MODELS.UNKNOWN)
+      ? ' – In der Web-Version werden In-App-Käufe neuer Apps erst beim nächsten Katalog-Lauf geprüft; bis dahin kannst du sie im Detail-Dialog selbst einstufen.'
+      : '';
     status.innerHTML = `${apps.length} App(s) geprüft und lokal gespeichert: ` +
-      apps.map((a) => `<a href="#" data-open="${a.trackId}">${esc(a.trackName)}</a> <span class="badge m-${a.pricingModel}">${MODEL_LABELS[a.pricingModel]}</span>`).join(' · ');
+      apps.map((a) => `<a href="#" data-open="${a.trackId}">${esc(a.trackName)}</a> <span class="badge m-${a.pricingModel}">${MODEL_LABELS[a.pricingModel]}</span>`).join(' · ') + esc(note);
     refreshAfterChange();
     if (apps.length === 1) openModal(state.apps.find((x) => x.trackId === apps[0].trackId));
   } catch (err) {
     status.className = 'status err';
-    status.textContent = `Live-Check fehlgeschlagen: ${err.message}${location.protocol === 'file:' ? ' (Server nicht gestartet?)' : ''}`;
+    status.textContent = `Live-Check fehlgeschlagen: ${err.message}`;
   }
 }
 

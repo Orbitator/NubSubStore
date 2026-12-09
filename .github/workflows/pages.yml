@@ -1,0 +1,71 @@
+name: Katalog aktualisieren & auf GitHub Pages veröffentlichen
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 1' # montags 03:17 UTC: Katalog neu sammeln
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: 'Katalog neu sammeln (dauert ca. 20–30 Minuten)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Katalog sammeln
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.collect)
+        run: node scripts/collect.js
+
+      - name: Aktualisierten Katalog committen
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.collect)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/apps.json
+          if git diff --cached --quiet; then echo "Keine Änderungen"; exit 0; fi
+          git commit -m "Katalog aktualisiert ($(date -u +%Y-%m-%d))"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Website zusammenstellen
+        run: |
+          mkdir -p _site/data
+          cp -r public/. _site/
+          cp data/apps.json _site/data/apps.json
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

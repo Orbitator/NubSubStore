@@ -4,7 +4,21 @@ Katalog & Filter für iPhone-/iPad-Apps **ohne Abomodell** im deutschen App Stor
 Local-First: Der Katalog (`data/apps.json`) wird im Browser in IndexedDB gespiegelt –
 Suche, Filter, Merkliste und eigene Korrekturen funktionieren ohne Latenz und offline.
 
-## Schnellstart
+**Web-Version:** https://orbitator.github.io/NubSubStore/ – ohne Installation, läuft komplett im Browser.
+
+## Veröffentlichung (GitHub Pages)
+
+Der Workflow `.github/workflows/pages.yml` veröffentlicht die Website bei jedem Push auf `main`,
+sammelt den Katalog jeden Montag neu (iTunes API + Produktseiten) und committet `data/apps.json`.
+Manuell: *Actions → „Katalog aktualisieren & auf GitHub Pages veröffentlichen“ → Run workflow*.
+
+Einmalig nötig: *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
+
+In der Web-Version gibt es keinen Server: Der Live-Check holt Metadaten direkt von der iTunes API,
+In-App-Käufe neu hinzugefügter Apps werden aber erst beim nächsten Katalog-Lauf geprüft
+(bis dahin „Unbekannt“, manuell einstufbar). Merkliste und Korrekturen liegen im Browser (IndexedDB).
+
+## Lokal entwickeln (optional)
 
 ```bash
 npm install
@@ -28,6 +42,7 @@ Bereits geprüfte Apps (< 7 Tage) werden übersprungen; der Zwischenstand wird a
 | `public/classifier.js` | Klassifizierungs-Engine (Browser + Node) |
 | `server.js` | Statische Auslieferung + `GET /api/lookup?query=…` (Link, ID oder Suchbegriff) |
 | `public/index.html`, `styles.css`, `app.js`, `db.js`, `sw.js` | Frontend, IndexedDB, Offline-Service-Worker |
+| `public/itunes.js` | Live-Check ohne Server (iTunes API per JSONP) |
 | `scripts/test-*.js` | Unit-Tests |
 
 ## Klassifizierung

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>NoSubApps – iOS-Apps ohne Abo</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
@@ -26,17 +26,24 @@
     <div class="top-actions">
       <span class="pp-hint" data-i18n="btn.donate.hint">Dir gefällt diese Applikation?</span>
       <a class="pp" href="https://www.paypal.com/donate/?hosted_button_id=EBGB8X7Y7AVKE" target="_blank" rel="noopener" data-i18n-title="btn.donate.title"><span class="hrt" aria-hidden="true">♥</span> <span data-i18n="btn.donate">Spenden</span></a>
+      <button id="btn-menu" class="btn ghost icon menu-btn" type="button" aria-expanded="false" aria-controls="tools" data-i18n-aria="menu" data-i18n-title="menu">☰</button>
+      <div id="tools" class="tools">
       <button id="btn-export" class="btn ghost" data-i18n="btn.export" data-i18n-title="btn.export.title">Export</button>
       <label class="btn ghost" data-i18n-title="btn.import.title"><span data-i18n="btn.import">Import</span><input id="file-import" type="file" accept="application/json,.json" hidden></label>
       <button id="btn-reset" class="btn ghost" data-i18n="btn.reset" data-i18n-title="btn.reset.title">Katalog aktualisieren</button>
       <select id="lang-select" class="lang-select" aria-label="Sprache / Language"></select>
       <button id="btn-theme" class="btn ghost icon" data-i18n-title="btn.theme.title" data-i18n-aria="btn.theme.title">◐</button>
+      </div>
     </div>
   </header>
 
   <main class="layout">
-    <aside class="filters" aria-label="Filter">
-      <div class="field">
+    <aside id="filters" class="filters" aria-label="Filter">
+      <div class="sheet-head">
+        <h2 data-i18n="f.title">Filter</h2>
+        <button id="btn-filters-close" class="btn ghost icon" type="button" data-i18n-aria="close">✕</button>
+      </div>
+      <div class="field" id="q-field">
         <label for="q" data-i18n="f.search">Suche</label>
         <input id="q" type="search" data-i18n-ph="f.search.ph" autocomplete="off">
       </div>
@@ -91,13 +98,21 @@
 
       <label class="check"><input id="only-fav" type="checkbox"> <span data-i18n="f.onlyfav">Nur Merkliste</span></label>
       <label class="check"><input id="min-conf" type="checkbox"> <span data-i18n="f.minconf">Nur sichere Einstufung (≥ 80 %)</span></label>
-      <button id="btn-clear" class="btn ghost small" data-i18n="f.clear">Filter zurücksetzen</button>
+      <div class="sheet-foot">
+        <button id="btn-clear" class="btn ghost small" data-i18n="f.clear">Filter zurücksetzen</button>
+        <button id="btn-filters-done" class="btn primary sheet-done" type="button"></button>
+      </div>
     </aside>
+    <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
 
     <section class="content">
+      <div class="mobile-bar">
+        <div id="q-slot" class="q-slot"></div>
+        <button id="btn-filters" class="btn filter-btn" type="button" aria-controls="filters" aria-expanded="false"><span aria-hidden="true">⚙︎</span> <span data-i18n="f.title">Filter</span><span id="filter-n" class="filter-n" hidden></span></button>
+      </div>
       <form id="live-form" class="live">
         <input id="live-q" type="text" data-i18n-ph="live.ph" data-i18n-aria="live.aria">
-        <button class="btn primary" type="submit" data-i18n="live.btn">Prüfen &amp; hinzufügen</button>
+        <button class="btn primary" type="submit"><span class="lbl-long" data-i18n="live.btn">Prüfen &amp; hinzufügen</span><span class="lbl-short" data-i18n="live.btn.short">Prüfen</span></button>
       </form>
       <div id="live-status" class="status" role="status" aria-live="polite"></div>
 

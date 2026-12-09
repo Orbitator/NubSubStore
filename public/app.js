@@ -205,6 +205,7 @@ function render() {
   const grid = $('#grid');
   const total = state.filtered.length;
   $('#count').textContent = t('count', { n: fmtNum.format(total), total: fmtNum.format(state.apps.length) });
+  updateFilterBadge(total);
   if (!total) {
     grid.innerHTML = `<div class="empty">${state.apps.length ? t('empty.filter') : t('empty.nodata')}</div>`;
     $('#btn-more').hidden = true;
@@ -539,6 +540,71 @@ function initTheme() {
 }
 
 // ---------------------------------------------------------------------------
+// Mobile: Filter-Panel (Bottom-Sheet), Suchfeld-Platzierung, Menü
+// ---------------------------------------------------------------------------
+
+const MOBILE = matchMedia('(max-width: 860px)');
+
+/** Anzahl der vom Standard abweichenden Filter (Suche zählt nicht, sie ist auf dem Handy direkt sichtbar). */
+function activeFilterCount() {
+  const f = state.filters, d = defaultFilters();
+  const sameModels = f.models.size === d.models.size && [...d.models].every((m) => f.models.has(m));
+  return [!sameModels, f.genre, f.subgenre, f.platform, f.rating, f.minCount, f.maxPrice !== '', f.sort !== d.sort, f.onlyFav, f.minConf]
+    .filter(Boolean).length;
+}
+
+function updateFilterBadge(total) {
+  const n = activeFilterCount();
+  const badgeEl = $('#filter-n');
+  badgeEl.hidden = !n;
+  badgeEl.textContent = n;
+  $('#btn-filters-done').textContent = t('f.show', { n: fmtNum.format(total) });
+}
+
+/** Auf dem Handy steht das Suchfeld über der Liste, sonst oben im Filter-Panel. */
+function placeSearch() {
+  const field = $('#q-field');
+  if (MOBILE.matches) $('#q-slot').append(field);
+  else $('#filters .sheet-head').after(field);
+  if (!MOBILE.matches) closeSheet();
+}
+
+function openSheet() {
+  $('#filters').classList.add('open');
+  $('#sheet-backdrop').hidden = false;
+  document.body.classList.add('sheet-open');
+  $('#btn-filters').setAttribute('aria-expanded', 'true');
+}
+
+function closeSheet() {
+  if (!$('#filters').classList.contains('open')) return;
+  $('#filters').classList.remove('open');
+  $('#sheet-backdrop').hidden = true;
+  document.body.classList.remove('sheet-open');
+  $('#btn-filters').setAttribute('aria-expanded', 'false');
+}
+
+function setMenu(open) {
+  $('.topbar').classList.toggle('menu-open', open);
+  $('#btn-menu').setAttribute('aria-expanded', String(open));
+}
+
+function bindMobile() {
+  placeSearch();
+  MOBILE.addEventListener('change', () => { placeSearch(); setMenu(false); });
+  $('#btn-filters').addEventListener('click', openSheet);
+  $('#btn-filters-close').addEventListener('click', closeSheet);
+  $('#btn-filters-done').addEventListener('click', () => { closeSheet(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  $('#sheet-backdrop').addEventListener('click', closeSheet);
+  $('#btn-menu').addEventListener('click', (e) => { e.stopPropagation(); setMenu(!$('.topbar').classList.contains('menu-open')); });
+  // Menü schließt nach einer Aktion bzw. bei Klick daneben
+  $('#tools').addEventListener('click', (e) => { if (e.target.closest('button')) setMenu(false); });
+  $('#file-import').addEventListener('change', () => setMenu(false));
+  document.addEventListener('click', (e) => { if (!e.target.closest('.top-actions')) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); setMenu(false); } });
+}
+
+// ---------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------
 
@@ -635,5 +701,6 @@ function initI18n() {
 initI18n();
 initTheme();
 bindEvents();
+bindMobile();
 loadData();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,0 +1,17 @@
+{
+  "name": "nosubstore",
+  "version": "1.0.0",
+  "description": "Katalog & Filter für iOS-/iPadOS-Apps ohne Abomodell (App Store DE)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "collect": "node scripts/collect.js",
+    "reclassify": "node scripts/reclassify.js",
+    "test": "node scripts/test-classifier.js && node scripts/test-parser.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  }
+}

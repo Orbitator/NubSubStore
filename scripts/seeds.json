@@ -1,0 +1,12 @@
+{
+  "terms": [
+    "synthesizer", "drum machine", "audio recorder", "metronom", "gitarre stimmgerät", "musik notation",
+    "notizen", "todo liste", "kalender", "pdf editor", "texteditor markdown",
+    "foto bearbeiten", "kamera manuell", "video schnitt", "raw foto",
+    "taschenrechner", "dateimanager", "qr code scanner", "einheiten umrechner", "wetter",
+    "haushaltsbuch", "finanzen ausgaben",
+    "workout timer", "schlaf tracker", "meditation",
+    "sternenkarte astronomie", "wörterbuch", "rss reader", "podcast player", "schach"
+  ],
+  "limitPerTerm": 50
+}

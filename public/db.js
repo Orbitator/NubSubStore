@@ -4,7 +4,7 @@
 //   userdata – eigene Daten je App: { trackId, override, favorite, addedManually, updatedAt }
 //   meta     – Schlüssel/Wert (z. B. catalogGeneratedAt)
 
-const DB_NAME = 'nosubstore';
+const DB_NAME = 'nosubstore'; // interner Name bleibt, damit gespeicherte Merklisten erhalten bleiben
 const DB_VERSION = 1;
 let dbPromise;
 
@@ -86,7 +86,7 @@ export async function exportData({ full = false } = {}) {
   const [apps, userdata] = await Promise.all([getAll('apps'), getAll('userdata')]);
   const ids = new Set(userdata.map((u) => u.trackId));
   return {
-    format: 'nosubstore-export',
+    format: 'nosubstore-export', // Format-Kennung bleibt kompatibel zu älteren Exporten
     version: 1,
     exportedAt: new Date().toISOString(),
     userdata,
@@ -96,7 +96,7 @@ export async function exportData({ full = false } = {}) {
 
 /** Import (Merge): Apps und Nutzerdaten werden übernommen bzw. überschrieben. */
 export async function importData(data) {
-  if (!data || data.format !== 'nosubstore-export') throw new Error('Keine gültige NoSubStore-Exportdatei');
+  if (!data || data.format !== 'nosubstore-export') throw new Error('Keine gültige NoSubApps-Exportdatei');
   if (Array.isArray(data.apps) && data.apps.length) await putMany('apps', data.apps.filter((a) => a && a.trackId));
   if (Array.isArray(data.userdata)) await putMany('userdata', data.userdata.filter((u) => u && u.trackId));
   return { apps: data.apps?.length || 0, userdata: data.userdata?.length || 0 };

@@ -1,4 +1,4 @@
-// NoSubStore – Frontend-Logik
+// NoSubApps – Frontend-Logik
 import * as db from './db.js';
 import { MODELS, isSubscriptionTitle, unlockPrice } from './classifier.js';
 import { staticLookup } from './itunes.js';
@@ -392,7 +392,7 @@ async function onExport() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `nosubstore-export-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `nosubapps-export-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

@@ -3,7 +3,7 @@
 
 const DICT = {
   de: {
-    'meta.title': 'NoSubStore – iOS-Apps ohne Abo',
+    'meta.title': 'NoSubApps – iOS-Apps ohne Abo',
     tagline: 'iPhone- & iPad-Apps ohne Abomodell · App Store Deutschland',
     'btn.export': 'Export', 'btn.export.title': 'Eigene Datenbank als JSON exportieren',
     'btn.import': 'Import', 'btn.import.title': 'JSON-Export importieren',
@@ -43,7 +43,7 @@ const DICT = {
     'model.short.ONE_TIME_IAP': 'Einmal-Freischaltung',
   },
   en: {
-    'meta.title': 'NoSubStore – iOS apps without subscriptions',
+    'meta.title': 'NoSubApps – iOS apps without subscriptions',
     tagline: 'iPhone & iPad apps without subscriptions · German App Store',
     'btn.export': 'Export', 'btn.export.title': 'Export your own database as JSON',
     'btn.import': 'Import', 'btn.import.title': 'Import a JSON export',

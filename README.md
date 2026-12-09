@@ -1,4 +1,6 @@
-# NoSubStore
+# NoSubApps
+
+<img src="public/icons/icon-192.png" width="96" alt="NoSubApps-Icon">
 
 Katalog & Filter für iPhone-/iPad-Apps **ohne Abomodell** im deutschen App Store.
 Local-First: Der Katalog (`data/apps.json`) wird im Browser in IndexedDB gespiegelt –

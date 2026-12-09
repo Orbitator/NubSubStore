@@ -4,17 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>NoSubStore – iOS-Apps ohne Abo</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231f9d55'/><text x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='system-ui'>€</text></svg>">
+  <title>NoSubApps – iOS-Apps ohne Abo</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2a3fd9">
+  <meta name="apple-mobile-web-app-title" content="NoSubApps">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="logo" aria-hidden="true">€</span>
+      <img class="logo" src="icons/icon-64.png" srcset="icons/icon-64.png 1x, icons/icon-192.png 3x" width="40" height="40" alt="">
       <div>
-        <h1>NoSubStore</h1>
+        <h1>NoSub<span class="accent">Apps</span></h1>
         <p class="tagline" data-i18n="tagline">iPhone- &amp; iPad-Apps ohne Abomodell · App Store Deutschland</p>
       </div>
     </div>

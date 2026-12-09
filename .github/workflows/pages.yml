@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       collect:
-        description: 'Katalog neu sammeln (dauert ca. 20–30 Minuten)'
+        description: 'Katalog neu sammeln (dauert ca. 1–2 Stunden)'
         type: boolean
         default: true
 
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

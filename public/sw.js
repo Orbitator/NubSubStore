@@ -1,5 +1,5 @@
 // Service Worker: App-Shell und Katalog offline verfügbar halten (Network-first, Cache als Fallback).
-const CACHE = 'nosubstore-v3';
+const CACHE = 'nosubstore-v4';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'db.js', 'classifier.js', 'itunes.js', 'data/apps.json'];
 
 self.addEventListener('install', (e) => {
@@ -12,7 +12,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   e.respondWith(
-    fetch(e.request)
+    // immer beim Server nachfragen (Pages cacht 10 min); neue Request, da Navigationen kein init erlauben
+    fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return res;

@@ -183,7 +183,7 @@ function render() {
   }
   grid.replaceChildren(frag);
   $('#btn-more').hidden = state.shown >= total;
-  $('#btn-more').textContent = `Mehr anzeigen (${fmtNum.format(total - state.shown)} weitere)`;
+  $('#btn-more').textContent = `Mehr anzeigen (${fmtNum.format(Math.max(0, total - state.shown))} weitere)`;
 }
 
 function openModal(a) {

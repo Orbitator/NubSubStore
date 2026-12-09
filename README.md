@@ -36,7 +36,7 @@ Bereits geprüfte Apps (< 7 Tage) werden übersprungen; der Zwischenstand wird a
 
 | Datei | Zweck |
 |---|---|
-| `scripts/seeds.json` | Suchbegriffe für die Discovery (30 Begriffe, viele Kategorien) |
+| `scripts/seeds.json` | Suchbegriffe für die Discovery (142 Begriffe aus allen App-Store-Kategorien) |
 | `scripts/collect.js` | Discovery (iTunes Search API) → Produktseite → Klassifizierung → `data/apps.json` |
 | `lib/appstore.js` | Search/Lookup-API, Retry/Backoff, Produktseiten-Parser (geteilt von Collector & Server) |
 | `public/classifier.js` | Klassifizierungs-Engine (Browser + Node) |

@@ -28,6 +28,8 @@ function defaultFilters() {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const effectiveModel = (a) => state.user.get(a.trackId)?.override || a.pricingModel;
+// Länderneutraler Link: Apple leitet in den Store des Besuchers weiter (bzw. öffnet die App-Store-App)
+const storeUrl = (a) => `https://apps.apple.com/app/id${a.trackId}`;
 const priceLabel = (a) => (a.price ? a.formattedPrice : t('price.free'));
 const isFav = (a) => !!state.user.get(a.trackId)?.favorite;
 
@@ -213,7 +215,7 @@ function render() {
     fav.textContent = isFav(a) ? '★' : '☆';
     fav.classList.toggle('on', isFav(a));
     const store = el.querySelector('.store');
-    store.href = a.trackViewUrl;
+    store.href = storeUrl(a);
     frag.append(el);
   }
   grid.replaceChildren(frag);
@@ -261,7 +263,7 @@ function openModal(a) {
 
     <div class="m-actions">
       <button class="btn ${u.favorite ? '' : 'primary'}" id="m-fav">${u.favorite ? t('m.fav.remove') : t('m.fav.add')}</button>
-      <a class="btn" href="${esc(a.trackViewUrl)}" target="_blank" rel="noopener">${t('m.store')}</a>
+      <a class="btn" href="${esc(storeUrl(a))}" target="_blank" rel="noopener">${t('m.store')}</a>
       <button class="btn" id="m-recheck">${t('m.recheck')}</button>
       ${u.addedManually ? `<button class="btn danger" id="m-remove">${t('m.remove')}</button>` : ''}
     </div>`;

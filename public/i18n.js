@@ -4,7 +4,7 @@
 const DICT = {
   de: {
     'meta.title': 'NoSubApps – iOS-Apps ohne Abo',
-    tagline: 'iPhone- & iPad-Apps ohne Abomodell · App Store Deutschland',
+    tagline: 'iPhone- & iPad-Apps ohne Abomodell · Preise aus dem deutschen App Store',
     'btn.export': 'Export', 'btn.export.title': 'Eigene Datenbank als JSON exportieren',
     'btn.import': 'Import', 'btn.import.title': 'JSON-Export importieren',
     'btn.reset': 'Katalog aktualisieren', 'btn.reset.title': 'Katalog neu laden',
@@ -44,7 +44,7 @@ const DICT = {
   },
   en: {
     'meta.title': 'NoSubApps – iOS apps without subscriptions',
-    tagline: 'iPhone & iPad apps without subscriptions · German App Store',
+    tagline: 'iPhone & iPad apps without subscriptions · prices from the German App Store',
     'btn.export': 'Export', 'btn.export.title': 'Export your own database as JSON',
     'btn.import': 'Import', 'btn.import.title': 'Import a JSON export',
     'btn.reset': 'Refresh catalog', 'btn.reset.title': 'Reload the catalog',

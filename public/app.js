@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { MODELS, isSubscriptionTitle, unlockPrice } from './classifier.js';
 import { staticLookup } from './itunes.js';
+import { primaryId, secondaryIds, isSubgenreOf, genreName, genrePath } from './genres.js';
 import { t, lang, locale, LANGS, setLang, translateDom, modelLabel, modelShort, genreLabel, reasonLabel } from './i18n.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -22,7 +23,7 @@ const state = {
 };
 
 function defaultFilters() {
-  return { q: '', models: new Set(DEFAULT_MODELS), genre: '', platform: '', rating: 0, maxPrice: '', sort: 'rating', onlyFav: false, minConf: false };
+  return { q: '', models: new Set(DEFAULT_MODELS), genre: '', subgenre: '', platform: '', rating: 0, maxPrice: '', sort: 'rating', onlyFav: false, minConf: false };
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +37,8 @@ function indexApp(a) {
   a._unlock = u;
   a._total = (a.price || 0) + (u?.price || 0);
   a._search = `${a.trackName} ${a.artistName} ${a.description || ''}`.toLocaleLowerCase('de');
+  a._top = primaryId(a);
+  a._sub = secondaryIds(a);
   a._release = Date.parse(a.releaseDate) || 0;
   a._updated = Date.parse(a.currentVersionReleaseDate) || 0;
   return a;
@@ -72,6 +75,7 @@ async function loadData({ forceCatalog = false } = {}) {
   state.apps = apps.map(indexApp);
   $('#catalog-info').textContent = info;
   buildGenreOptions();
+  buildSubgenreOptions();
   buildModelFilters();
   applyFilters();
 }
@@ -97,10 +101,32 @@ function buildGenreOptions() {
   sel.innerHTML = `<option value="">${esc(t('f.genre.all'))}</option>` + genres.map((g) => `<option value="${esc(g)}" ${g === cur ? 'selected' : ''}>${esc(genreLabel(g))}</option>`).join('');
 }
 
+/** Unterkategorien (echte Apple-Unterkategorien) und Zweitkategorien der gewählten Kategorie. */
+function buildSubgenreOptions() {
+  const f = state.filters;
+  const field = $('#subgenre-field');
+  if (!f.genre) { field.hidden = true; f.subgenre = ''; return; }
+  const apps = state.apps.filter((a) => a.primaryGenreName === f.genre);
+  const top = apps[0]?._top;
+  const counts = new Map();
+  for (const a of apps) for (const id of a._sub) counts.set(id, (counts.get(id) || 0) + 1);
+  const label = (id) => (isSubgenreOf(id, top) ? genreName(id, lang) : genrePath(id, lang));
+  const opt = ([id, n]) => `<option value="${id}" ${String(id) === f.subgenre ? 'selected' : ''}>${esc(label(id))} (${fmtNum.format(n)})</option>`;
+  const byName = (x, y) => label(x[0]).localeCompare(label(y[0]), locale);
+  const subs = [...counts].filter(([id]) => isSubgenreOf(id, top)).sort(byName);
+  const also = [...counts].filter(([id]) => !isSubgenreOf(id, top)).sort(byName);
+  if (!subs.length && !also.length) { field.hidden = true; f.subgenre = ''; return; }
+  $('#subgenre').innerHTML = `<option value="">${esc(t('f.subgenre.all'))}</option>` +
+    (subs.length ? `<optgroup label="${esc(t('f.subgenre.sub'))}">${subs.map(opt).join('')}</optgroup>` : '') +
+    (also.length ? `<optgroup label="${esc(t('f.subgenre.also'))}">${also.map(opt).join('')}</optgroup>` : '');
+  field.hidden = false;
+}
+
 function syncFilterControls() {
   const f = state.filters;
   $('#q').value = f.q;
   $('#genre').value = f.genre;
+  buildSubgenreOptions();
   document.querySelector(`input[name="platform"][value="${f.platform}"]`).checked = true;
   $('#rating').value = f.rating;
   $('#rating-out').textContent = f.rating ? t('f.rating.from', { v: fmtRating.format(f.rating) }) : t('f.rating.any');
@@ -118,6 +144,7 @@ function applyFilters() {
   const list = state.apps.filter((a) => {
     if (!f.models.has(effectiveModel(a))) return false;
     if (f.genre && a.primaryGenreName !== f.genre) return false;
+    if (f.subgenre && !a._sub.includes(Number(f.subgenre))) return false;
     if (f.platform && !(a.supportedDevices || []).includes(f.platform)) return false;
     if (f.rating && (a.averageUserRating || 0) < f.rating) return false;
     if (a._total > maxPrice) return false;
@@ -417,7 +444,8 @@ function bindEvents() {
     if (e.target.checked) f.models.add(e.target.value); else f.models.delete(e.target.value);
     applyFilters();
   });
-  $('#genre').addEventListener('change', (e) => { f.genre = e.target.value; applyFilters(); });
+  $('#genre').addEventListener('change', (e) => { f.genre = e.target.value; f.subgenre = ''; buildSubgenreOptions(); applyFilters(); });
+  $('#subgenre').addEventListener('change', (e) => { f.subgenre = e.target.value; applyFilters(); });
   document.querySelectorAll('input[name="platform"]').forEach((r) => r.addEventListener('change', (e) => { f.platform = e.target.value; applyFilters(); }));
   $('#rating').addEventListener('input', (e) => {
     f.rating = Number(e.target.value);

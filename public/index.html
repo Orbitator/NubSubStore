@@ -44,11 +44,17 @@
         <select id="genre"><option value="">Alle Kategorien</option></select>
       </div>
 
+      <div class="field" id="subgenre-field" hidden>
+        <label for="subgenre" data-i18n="f.subgenre">Unterkategorie</label>
+        <select id="subgenre"></select>
+      </div>
+
       <fieldset class="field">
         <legend data-i18n="f.platform">Plattform</legend>
         <div class="segmented" role="radiogroup">
           <label><input type="radio" name="platform" value="" checked><span data-i18n="f.platform.all">Alle</span></label>
           <label><input type="radio" name="platform" value="iPhone"><span>iPhone</span></label>
+          <label><input type="radio" name="platform" value="iPhone Duo"><span>iPhone Duo</span></label>
           <label><input type="radio" name="platform" value="iPad"><span>iPad</span></label>
         </div>
       </fieldset>

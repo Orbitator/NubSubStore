@@ -25,6 +25,7 @@ function devices(m) {
   const set = new Set();
   for (const d of m.supportedDevices || []) {
     if (/^iPhone/i.test(d)) set.add('iPhone');
+    if (/^iPhoneDuo/i.test(d)) set.add('iPhone Duo'); // faltbares iPhone (eigene Geräteklasse)
     if (/^iPad/i.test(d)) set.add('iPad');
   }
   if (m.kind === 'mac-software') set.add('Mac');
@@ -38,6 +39,8 @@ function toRecord(m) {
     artistName: m.artistName,
     primaryGenreName: m.primaryGenreName,
     genres: m.genres || [],
+    primaryGenreId: m.primaryGenreId ? Number(m.primaryGenreId) : null,
+    genreIds: (m.genreIds || []).map(Number),
     price: m.price ?? 0,
     formattedPrice: m.formattedPrice || 'Gratis',
     currency: m.currency || 'EUR',

@@ -15,85 +15,80 @@
       <span class="logo" aria-hidden="true">€</span>
       <div>
         <h1>NoSubStore</h1>
-        <p class="tagline">iPhone- &amp; iPad-Apps ohne Abomodell · App Store Deutschland</p>
+        <p class="tagline" data-i18n="tagline">iPhone- &amp; iPad-Apps ohne Abomodell · App Store Deutschland</p>
       </div>
     </div>
     <div class="top-actions">
-      <button id="btn-export" class="btn ghost" title="Eigene Datenbank als JSON exportieren">Export</button>
-      <label class="btn ghost" title="JSON-Export importieren">Import<input id="file-import" type="file" accept="application/json,.json" hidden></label>
-      <button id="btn-reset" class="btn ghost" title="Katalog aus data/apps.json neu laden">Katalog aktualisieren</button>
-      <button id="btn-theme" class="btn ghost icon" title="Hell/Dunkel umschalten" aria-label="Hell/Dunkel umschalten">◐</button>
+      <button id="btn-export" class="btn ghost" data-i18n="btn.export" data-i18n-title="btn.export.title">Export</button>
+      <label class="btn ghost" data-i18n-title="btn.import.title"><span data-i18n="btn.import">Import</span><input id="file-import" type="file" accept="application/json,.json" hidden></label>
+      <button id="btn-reset" class="btn ghost" data-i18n="btn.reset" data-i18n-title="btn.reset.title">Katalog aktualisieren</button>
+      <select id="lang-select" class="lang-select" aria-label="Sprache / Language"></select>
+      <button id="btn-theme" class="btn ghost icon" data-i18n-title="btn.theme.title" data-i18n-aria="btn.theme.title">◐</button>
     </div>
   </header>
 
   <main class="layout">
     <aside class="filters" aria-label="Filter">
       <div class="field">
-        <label for="q">Suche</label>
-        <input id="q" type="search" placeholder="App, Entwickler, Beschreibung …" autocomplete="off">
+        <label for="q" data-i18n="f.search">Suche</label>
+        <input id="q" type="search" data-i18n-ph="f.search.ph" autocomplete="off">
       </div>
 
       <fieldset class="field">
-        <legend>Preismodell</legend>
+        <legend data-i18n="f.model">Preismodell</legend>
         <div id="model-filters" class="checks"></div>
       </fieldset>
 
       <div class="field">
-        <label for="genre">Kategorie</label>
+        <label for="genre" data-i18n="f.genre">Kategorie</label>
         <select id="genre"><option value="">Alle Kategorien</option></select>
       </div>
 
       <fieldset class="field">
-        <legend>Plattform</legend>
+        <legend data-i18n="f.platform">Plattform</legend>
         <div class="segmented" role="radiogroup">
-          <label><input type="radio" name="platform" value="" checked><span>Alle</span></label>
+          <label><input type="radio" name="platform" value="" checked><span data-i18n="f.platform.all">Alle</span></label>
           <label><input type="radio" name="platform" value="iPhone"><span>iPhone</span></label>
           <label><input type="radio" name="platform" value="iPad"><span>iPad</span></label>
         </div>
       </fieldset>
 
       <div class="field">
-        <label for="rating">Mindestbewertung: <output id="rating-out">beliebig</output></label>
+        <label for="rating"><span data-i18n="f.rating">Mindestbewertung</span>: <output id="rating-out"></output></label>
         <input id="rating" type="range" min="0" max="5" step="0.5" value="0">
       </div>
 
       <div class="field">
-        <label for="maxprice">Maximalpreis</label>
-        <select id="maxprice">
-          <option value="">Beliebig</option>
-          <option value="0">Nur kostenlos</option>
-          <option value="2">bis 2 €</option>
-          <option value="5">bis 5 €</option>
-          <option value="10">bis 10 €</option>
-          <option value="20">bis 20 €</option>
-          <option value="50">bis 50 €</option>
-        </select>
+        <label for="maxprice" data-i18n="f.maxprice">Maximalpreis</label>
+        <select id="maxprice"></select>
       </div>
 
       <div class="field">
-        <label for="sort">Sortierung</label>
+        <label for="sort" data-i18n="f.sort">Sortierung</label>
         <select id="sort">
-          <option value="rating">Beste Bewertung</option>
-          <option value="count">Meiste Bewertungen</option>
-          <option value="price">Preis aufsteigend</option>
-          <option value="name">Name A–Z</option>
+          <option value="rating" data-i18n="sort.rating">Beste Bewertung</option>
+          <option value="count" data-i18n="sort.count">Meiste Bewertungen</option>
+          <option value="price" data-i18n="sort.price">Preis aufsteigend</option>
+          <option value="name" data-i18n="sort.name">Name A–Z</option>
+          <option value="release" data-i18n="sort.release">Neueste zuerst (Erscheinungsdatum)</option>
+          <option value="updated" data-i18n="sort.updated">Zuletzt aktualisiert</option>
         </select>
       </div>
 
-      <label class="check"><input id="only-fav" type="checkbox"> Nur Merkliste</label>
-      <label class="check"><input id="min-conf" type="checkbox"> Nur sichere Einstufung (≥ 80 %)</label>
-      <button id="btn-clear" class="btn ghost small">Filter zurücksetzen</button>
+      <label class="check"><input id="only-fav" type="checkbox"> <span data-i18n="f.onlyfav">Nur Merkliste</span></label>
+      <label class="check"><input id="min-conf" type="checkbox"> <span data-i18n="f.minconf">Nur sichere Einstufung (≥ 80 %)</span></label>
+      <button id="btn-clear" class="btn ghost small" data-i18n="f.clear">Filter zurücksetzen</button>
     </aside>
 
     <section class="content">
       <form id="live-form" class="live">
-        <input id="live-q" type="text" placeholder="Live-Check: App-Store-Link, App-ID oder Suchbegriff" aria-label="Live-Check">
-        <button class="btn primary" type="submit">Prüfen &amp; hinzufügen</button>
+        <input id="live-q" type="text" data-i18n-ph="live.ph" data-i18n-aria="live.aria">
+        <button class="btn primary" type="submit" data-i18n="live.btn">Prüfen &amp; hinzufügen</button>
       </form>
       <div id="live-status" class="status" role="status" aria-live="polite"></div>
 
       <div class="resultbar">
-        <span id="count">Lade Katalog …</span>
+        <span id="count" data-i18n="loading">Lade Katalog …</span>
         <span id="catalog-info" class="muted"></span>
       </div>
 
@@ -103,7 +98,7 @@
   </main>
 
   <dialog id="modal" class="modal">
-    <form method="dialog" class="modal-close"><button class="btn ghost icon" aria-label="Schließen">✕</button></form>
+    <form method="dialog" class="modal-close"><button class="btn ghost icon" data-i18n-aria="close">✕</button></form>
     <div id="modal-body"></div>
   </dialog>
 
@@ -119,8 +114,8 @@
       <div class="side">
         <span class="badge"></span>
         <span class="price-box"><span class="price"></span></span>
-        <button class="fav" aria-label="Merken" title="Merken">☆</button>
-        <a class="store" target="_blank" rel="noopener">App Store ↗</a>
+        <button class="fav" data-i18n-aria="card.fav" data-i18n-title="card.fav">☆</button>
+        <a class="store" target="_blank" rel="noopener" data-i18n="card.store">App Store ↗</a>
       </div>
     </article>
   </template>

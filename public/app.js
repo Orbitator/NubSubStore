@@ -1,14 +1,17 @@
 // NoSubStore – Frontend-Logik
 import * as db from './db.js';
-import { MODELS, MODEL_LABELS, isSubscriptionTitle, unlockPrice } from './classifier.js';
+import { MODELS, isSubscriptionTitle, unlockPrice } from './classifier.js';
 import { staticLookup } from './itunes.js';
+import { t, lang, locale, LANGS, setLang, translateDom, modelLabel, modelShort, genreLabel, reasonLabel } from './i18n.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const PAGE_SIZE = 60;
 const DEFAULT_MODELS = [MODELS.FREE_NO_IAP, MODELS.PAID_ONCE_NO_IAP, MODELS.ONE_TIME_IAP];
 const MODEL_ORDER = [MODELS.FREE_NO_IAP, MODELS.PAID_ONCE_NO_IAP, MODELS.ONE_TIME_IAP, MODELS.SUBSCRIPTION, MODELS.UNKNOWN];
-const fmtNum = new Intl.NumberFormat('de-DE');
-const fmtRating = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmtNum = new Intl.NumberFormat(locale);
+const fmtCur = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(locale, { dateStyle: 'medium' }) : '–');
+const fmtRating = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 const state = {
   apps: [],            // Katalog
@@ -24,6 +27,7 @@ function defaultFilters() {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const effectiveModel = (a) => state.user.get(a.trackId)?.override || a.pricingModel;
+const priceLabel = (a) => (a.price ? a.formattedPrice : t('price.free'));
 const isFav = (a) => !!state.user.get(a.trackId)?.favorite;
 
 function indexApp(a) {
@@ -32,6 +36,8 @@ function indexApp(a) {
   a._unlock = u;
   a._total = (a.price || 0) + (u?.price || 0);
   a._search = `${a.trackName} ${a.artistName} ${a.description || ''}`.toLocaleLowerCase('de');
+  a._release = Date.parse(a.releaseDate) || 0;
+  a._updated = Date.parse(a.currentVersionReleaseDate) || 0;
   return a;
 }
 
@@ -51,15 +57,15 @@ async function loadData({ forceCatalog = false } = {}) {
     const known = await db.getMeta('catalogGeneratedAt');
     const count = (await db.getAll('apps')).length;
     let catalog = null;
-    try { catalog = await fetchCatalog(); } catch (e) { info = 'Offline – lokale Daten'; }
+    try { catalog = await fetchCatalog(); } catch (e) { info = t('info.offline'); }
     if (catalog && (forceCatalog || !count || catalog.generatedAt !== known)) {
       await db.replaceCatalog(catalog.apps, catalog.generatedAt);
-      info = `Katalog geladen (${fmtNum.format(catalog.apps.length)} Apps)`;
+      info = t('info.loaded', { n: fmtNum.format(catalog.apps.length) });
     }
     const gen = catalog?.generatedAt || known;
-    if (gen) info = `${info ? `${info} · ` : ''}Stand ${new Date(gen).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}`;
+    if (gen) info = `${info ? `${info} · ` : ''}${t('info.asof', { d: new Date(gen).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) })}`;
   } catch (e) {
-    info = `Fehler: ${e.message}`;
+    info = t('error', { e: e.message });
   }
   const [apps, user] = await Promise.all([db.getAll('apps'), db.getAll('userdata')]);
   state.user = new Map(user.map((u) => [u.trackId, u]));
@@ -80,15 +86,15 @@ function buildModelFilters() {
   $('#model-filters').innerHTML = MODEL_ORDER.map((m) => `
     <label class="check">
       <input type="checkbox" value="${m}" ${state.filters.models.has(m) ? 'checked' : ''}>
-      <span class="dot m-${m}"></span>${MODEL_LABELS[m]}<span class="n">${fmtNum.format(counts[m] || 0)}</span>
+      <span class="dot m-${m}"></span>${modelLabel(m)}<span class="n">${fmtNum.format(counts[m] || 0)}</span>
     </label>`).join('');
 }
 
 function buildGenreOptions() {
-  const genres = [...new Set(state.apps.map((a) => a.primaryGenreName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  const genres = [...new Set(state.apps.map((a) => a.primaryGenreName).filter(Boolean))].sort((a, b) => genreLabel(a).localeCompare(genreLabel(b), locale));
   const sel = $('#genre');
   const cur = state.filters.genre;
-  sel.innerHTML = '<option value="">Alle Kategorien</option>' + genres.map((g) => `<option ${g === cur ? 'selected' : ''}>${esc(g)}</option>`).join('');
+  sel.innerHTML = `<option value="">${esc(t('f.genre.all'))}</option>` + genres.map((g) => `<option value="${esc(g)}" ${g === cur ? 'selected' : ''}>${esc(genreLabel(g))}</option>`).join('');
 }
 
 function syncFilterControls() {
@@ -97,7 +103,7 @@ function syncFilterControls() {
   $('#genre').value = f.genre;
   document.querySelector(`input[name="platform"][value="${f.platform}"]`).checked = true;
   $('#rating').value = f.rating;
-  $('#rating-out').textContent = f.rating ? `ab ${fmtRating.format(f.rating)} ★` : 'beliebig';
+  $('#rating-out').textContent = f.rating ? t('f.rating.from', { v: fmtRating.format(f.rating) }) : t('f.rating.any');
   $('#maxprice').value = f.maxPrice;
   $('#sort').value = f.sort;
   $('#only-fav').checked = f.onlyFav;
@@ -123,7 +129,9 @@ function applyFilters() {
     rating: (a, b) => (b.averageUserRating - a.averageUserRating) || (b.userRatingCount - a.userRatingCount),
     count: (a, b) => b.userRatingCount - a.userRatingCount,
     price: (a, b) => (a._total - b._total) || (b.userRatingCount - a.userRatingCount),
-    name: (a, b) => a.trackName.localeCompare(b.trackName, 'de'),
+    name: (a, b) => a.trackName.localeCompare(b.trackName, locale),
+    release: (a, b) => b._release - a._release,
+    updated: (a, b) => b._updated - a._updated,
   }[f.sort];
   // Bei „Beste Bewertung“ Apps mit sehr wenigen Bewertungen nach hinten
   if (f.sort === 'rating') {
@@ -138,18 +146,18 @@ function applyFilters() {
 // Rendering
 // ---------------------------------------------------------------------------
 
-function badge(a) {
+function badge(a, short = false) {
   const m = effectiveModel(a);
   const over = !!state.user.get(a.trackId)?.override;
-  return `<span class="badge m-${m}${over ? ' override' : ''}" title="${over ? 'Manuell eingestuft' : `Konfidenz ${Math.round((a.confidence || 0) * 100)} %`}">${MODEL_LABELS[m]}</span>`;
+  return `<span class="badge m-${m}${over ? ' override' : ''}" title="${esc(modelLabel(m))} – ${over ? t('badge.manual') : t('badge.conf', { p: Math.round((a.confidence || 0) * 100) })}">${esc(short ? modelShort(m) : modelLabel(m))}</span>`;
 }
 
 function render() {
   const grid = $('#grid');
   const total = state.filtered.length;
-  $('#count').textContent = `${fmtNum.format(total)} von ${fmtNum.format(state.apps.length)} Apps`;
+  $('#count').textContent = t('count', { n: fmtNum.format(total), total: fmtNum.format(state.apps.length) });
   if (!total) {
-    grid.innerHTML = `<div class="empty">${state.apps.length ? 'Keine Apps für diese Filter.' : 'Noch keine Daten – Katalog mit <code>npm run collect</code> erzeugen.'}</div>`;
+    grid.innerHTML = `<div class="empty">${state.apps.length ? t('empty.filter') : t('empty.nodata')}</div>`;
     $('#btn-more').hidden = true;
     return;
   }
@@ -161,17 +169,17 @@ function render() {
     el.querySelector('.icon').src = a.artworkUrl100;
     el.querySelector('.name').textContent = a.trackName;
     el.querySelector('.artist').textContent = a.artistName;
-    el.querySelector('.genre').textContent = `${a.primaryGenreName || ''} · ${(a.supportedDevices || []).join(' / ') || '–'}`;
+    el.querySelector('.genre').textContent = `${genreLabel(a.primaryGenreName || '')} · ${(a.supportedDevices || []).join(' / ') || '–'}`;
     el.querySelector('.stats').innerHTML = a.userRatingCount
       ? `<span class="rating">★ ${fmtRating.format(a.averageUserRating)}</span> (${fmtNum.format(a.userRatingCount)})`
-      : 'Noch keine Bewertungen';
-    el.querySelector('.badge').outerHTML = badge(a);
-    el.querySelector('.price').textContent = a.formattedPrice;
+      : t('card.noratings');
+    el.querySelector('.badge').outerHTML = badge(a, true);
+    el.querySelector('.price').textContent = priceLabel(a);
     if (a._unlock) {
       const iap = document.createElement('span');
       iap.className = 'iap-price';
-      iap.title = `In-App-Freischaltung: ${a._unlock.title}`;
-      iap.textContent = `+ ${a._unlock.formatted} In-App`;
+      iap.title = t('iap.unlock.title', { t: a._unlock.title });
+      iap.textContent = `+ ${a._unlock.formatted} ${t('iap.suffix')}`;
       el.querySelector('.price').after(iap);
     }
     const fav = el.querySelector('.fav');
@@ -183,7 +191,7 @@ function render() {
   }
   grid.replaceChildren(frag);
   $('#btn-more').hidden = state.shown >= total;
-  $('#btn-more').textContent = `Mehr anzeigen (${fmtNum.format(Math.max(0, total - state.shown))} weitere)`;
+  $('#btn-more').textContent = t('more', { n: fmtNum.format(Math.max(0, total - state.shown)) });
 }
 
 function openModal(a) {
@@ -196,38 +204,39 @@ function openModal(a) {
       <img src="${esc((a.artworkUrl100 || '').replace('100x100', '200x200'))}" alt="">
       <div>
         <h2>${esc(a.trackName)}</h2>
-        <p>${esc(a.artistName)} · ${esc(a.primaryGenreName)}</p>
-        <p>${a.userRatingCount ? `<span class="rating">★ ${fmtRating.format(a.averageUserRating)}</span> · ${fmtNum.format(a.userRatingCount)} Bewertungen` : 'Noch keine Bewertungen'} · ${esc(a.formattedPrice)}${a._unlock ? ` <span class="iap-price">+ ${esc(a._unlock.formatted)} In-App (${esc(a._unlock.title)})</span>` : ''} · ${esc((a.supportedDevices || []).join(' / '))}</p>
-        <p>${badge(a)} ${u.override ? `<span class="muted">(automatisch: ${MODEL_LABELS[a.pricingModel]})</span>` : `<span class="muted">Konfidenz ${Math.round((a.confidence || 0) * 100)} %</span>`}</p>
+        <p>${esc(a.artistName)} · ${esc(genreLabel(a.primaryGenreName))}</p>
+        <p>${a.userRatingCount ? `<span class="rating">★ ${fmtRating.format(a.averageUserRating)}</span> · ${t('m.ratings', { n: fmtNum.format(a.userRatingCount) })}` : t('card.noratings')} · ${esc(priceLabel(a))}${a._unlock ? ` <span class="iap-price">+ ${esc(a._unlock.formatted)} ${t('iap.suffix')} (${esc(a._unlock.title)})</span>` : ''} · ${esc((a.supportedDevices || []).join(' / '))}</p>
+        <p>${badge(a)} ${u.override ? `<span class="muted">${t('m.auto', { m: modelLabel(a.pricingModel) })}</span>` : `<span class="muted">${t('badge.conf', { p: Math.round((a.confidence || 0) * 100) })}</span>`}</p>
+        <p class="muted">${t('m.released', { d: fmtDate(a.releaseDate) })} · ${t('m.updated', { d: fmtDate(a.currentVersionReleaseDate) })}</p>
       </div>
     </div>
 
     <div class="m-section">
-      <h3>In-App-Käufe (${iaps.length})</h3>
+      <h3>${t('m.iaps', { n: iaps.length })}</h3>
       ${iaps.length ? `<table class="iap-table">${iaps.map((i) => `
-        <tr class="${isSubscriptionTitle(i.title) ? 'sub' : ''}"><td>${esc(i.title)}${isSubscriptionTitle(i.title) ? ' · Abo-Signal' : ''}</td><td>${esc(i.price)}</td></tr>`).join('')}</table>`
-        : `<p class="muted">${a.hasInAppPurchases === true ? 'In-App-Käufe vorhanden, aber nicht gelistet.' : a.hasInAppPurchases === false ? 'Keine In-App-Käufe.' : 'Keine Angaben (Seite nicht auswertbar).'}</p>`}
-      ${a.classificationReasons?.length ? `<ul class="reasons">${a.classificationReasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
-      <p class="muted" style="font-size:12px">Zuletzt geprüft: ${a.lastChecked ? new Date(a.lastChecked).toLocaleString('de-DE') : '–'}. Apple zeigt nur die beliebtesten In-App-Käufe (max. ~10).</p>
+        <tr class="${isSubscriptionTitle(i.title) ? 'sub' : ''}"><td>${esc(i.title)}${isSubscriptionTitle(i.title) ? ` · ${t('m.subsignal')}` : ''}</td><td>${esc(i.price)}</td></tr>`).join('')}</table>`
+        : `<p class="muted">${a.hasInAppPurchases === true ? t('m.iap.unlisted') : a.hasInAppPurchases === false ? t('m.iap.none') : t('m.iap.unknown')}</p>`}
+      ${a.classificationReasons?.length ? `<ul class="reasons">${a.classificationReasons.map((r) => `<li>${esc(reasonLabel(r))}</li>`).join('')}</ul>` : ''}
+      <p class="muted" style="font-size:12px">${t('m.checked', { d: a.lastChecked ? new Date(a.lastChecked).toLocaleString(locale) : '–' })}</p>
     </div>
 
     <div class="m-section">
-      <h3>Einstufung manuell überschreiben</h3>
+      <h3>${t('m.override')}</h3>
       <div class="override-row">
         <select id="ovr">
-          <option value="">Automatisch (${MODEL_LABELS[a.pricingModel]})</option>
-          ${MODEL_ORDER.map((k) => `<option value="${k}" ${u.override === k ? 'selected' : ''}>${MODEL_LABELS[k]}</option>`).join('')}
+          <option value="">${esc(t('m.override.auto', { m: modelLabel(a.pricingModel) }))}</option>
+          ${MODEL_ORDER.map((k) => `<option value="${k}" ${u.override === k ? 'selected' : ''}>${esc(modelLabel(k))}</option>`).join('')}
         </select>
       </div>
     </div>
 
-    ${a.description ? `<div class="m-section"><h3>Beschreibung</h3><div class="desc">${esc(a.description)}</div></div>` : ''}
+    ${a.description ? `<div class="m-section"><h3>${t('m.desc')}</h3><div class="desc">${esc(a.description)}</div></div>` : ''}
 
     <div class="m-actions">
-      <button class="btn ${u.favorite ? '' : 'primary'}" id="m-fav">${u.favorite ? '★ Von Merkliste entfernen' : '☆ Auf die Merkliste'}</button>
-      <a class="btn" href="${esc(a.trackViewUrl)}" target="_blank" rel="noopener">Im App Store öffnen ↗</a>
-      <button class="btn" id="m-recheck">Live neu prüfen</button>
-      ${u.addedManually ? '<button class="btn danger" id="m-remove">Aus lokaler DB entfernen</button>' : ''}
+      <button class="btn ${u.favorite ? '' : 'primary'}" id="m-fav">${u.favorite ? t('m.fav.remove') : t('m.fav.add')}</button>
+      <a class="btn" href="${esc(a.trackViewUrl)}" target="_blank" rel="noopener">${t('m.store')}</a>
+      <button class="btn" id="m-recheck">${t('m.recheck')}</button>
+      ${u.addedManually ? `<button class="btn danger" id="m-remove">${t('m.remove')}</button>` : ''}
     </div>`;
 
   $('#ovr', body).addEventListener('change', async (e) => {
@@ -239,11 +248,11 @@ function openModal(a) {
     openModal(a);
   });
   $('#m-recheck', body).addEventListener('click', async (e) => {
-    e.target.disabled = true; e.target.textContent = 'Prüfe …';
+    e.target.disabled = true; e.target.textContent = t('m.checking');
     try {
       const [fresh] = await liveLookup(String(a.trackId));
       if (fresh) { Object.assign(a, indexApp(fresh)); await db.put('apps', stripIndex(a)); refreshAfterChange(); openModal(a); }
-    } catch (err) { e.target.textContent = `Fehler: ${err.message}`; }
+    } catch (err) { e.target.textContent = t('error', { e: err.message }); }
   });
   $('#m-remove', body)?.addEventListener('click', async () => {
     await db.del('apps', a.trackId);
@@ -319,10 +328,10 @@ async function onLiveSubmit(e) {
   if (!q) return;
   const status = $('#live-status');
   status.className = 'status';
-  status.textContent = `Prüfe „${q}“ live im App Store …`;
+  status.textContent = t('live.checking', { q });
   try {
     const apps = await liveLookup(q);
-    if (!apps.length) throw new Error('Keine Treffer');
+    if (!apps.length) throw new Error(t('live.none'));
     for (const a of apps) {
       await db.put('apps', a);
       const known = state.apps.find((x) => x.trackId === a.trackId);
@@ -335,15 +344,15 @@ async function onLiveSubmit(e) {
     buildGenreOptions();
     status.className = 'status ok';
     const note = apiAvailable === false && apps.some((a) => a.pricingModel === MODELS.UNKNOWN)
-      ? ' – In der Web-Version werden In-App-Käufe neuer Apps erst beim nächsten Katalog-Lauf geprüft; bis dahin kannst du sie im Detail-Dialog selbst einstufen.'
+      ? t('live.static')
       : '';
-    status.innerHTML = `${apps.length} App(s) geprüft und lokal gespeichert: ` +
-      apps.map((a) => `<a href="#" data-open="${a.trackId}">${esc(a.trackName)}</a> <span class="badge m-${a.pricingModel}">${MODEL_LABELS[a.pricingModel]}</span>`).join(' · ') + esc(note);
+    status.innerHTML = `${esc(t('live.ok', { n: apps.length }))} ` +
+      apps.map((a) => `<a href="#" data-open="${a.trackId}">${esc(a.trackName)}</a> <span class="badge m-${a.pricingModel}">${esc(modelLabel(a.pricingModel))}</span>`).join(' · ') + esc(note);
     refreshAfterChange();
     if (apps.length === 1) openModal(state.apps.find((x) => x.trackId === apps[0].trackId));
   } catch (err) {
     status.className = 'status err';
-    status.textContent = `Live-Check fehlgeschlagen: ${err.message}`;
+    status.textContent = t('live.fail', { e: err.message });
   }
 }
 
@@ -369,17 +378,17 @@ async function onImport(e) {
   try {
     const r = await db.importData(JSON.parse(await file.text()));
     status.className = 'status ok';
-    status.textContent = `Import erfolgreich: ${r.userdata} Einträge (Merkliste/Korrekturen), ${r.apps} Apps.`;
+    status.textContent = t('import.ok', { u: r.userdata, a: r.apps });
     await loadData();
   } catch (err) {
     status.className = 'status err';
-    status.textContent = `Import fehlgeschlagen: ${err.message}`;
+    status.textContent = t('import.fail', { e: err.message });
   }
 }
 
 async function onReset() {
-  if (!confirm('Katalog aus data/apps.json neu laden? Merkliste, Korrekturen und manuell hinzugefügte Apps bleiben erhalten.')) return;
-  $('#catalog-info').textContent = 'Lade …';
+  if (!confirm(t('reset.confirm'))) return;
+  $('#catalog-info').textContent = t('reset.loading');
   await loadData({ forceCatalog: true });
 }
 
@@ -412,7 +421,7 @@ function bindEvents() {
   document.querySelectorAll('input[name="platform"]').forEach((r) => r.addEventListener('change', (e) => { f.platform = e.target.value; applyFilters(); }));
   $('#rating').addEventListener('input', (e) => {
     f.rating = Number(e.target.value);
-    $('#rating-out').textContent = f.rating ? `ab ${fmtRating.format(f.rating)} ★` : 'beliebig';
+    $('#rating-out').textContent = f.rating ? t('f.rating.from', { v: fmtRating.format(f.rating) }) : t('f.rating.any');
     applyFilters();
   });
   $('#maxprice').addEventListener('change', (e) => { f.maxPrice = e.target.value; applyFilters(); });
@@ -448,6 +457,19 @@ function bindEvents() {
   $('#btn-reset').addEventListener('click', onReset);
 }
 
+function initI18n() {
+  translateDom();
+  translateDom($('#card-tpl').content);
+  $('#rating-out').textContent = t('f.rating.any');
+  $('#maxprice').innerHTML = [['', t('f.maxprice.any')], ['0', t('f.maxprice.free')],
+    ...[2, 5, 10, 20, 50].map((v) => [String(v), t('f.maxprice.upto', { v: fmtCur.format(v) })])]
+    .map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+  const sel = $('#lang-select');
+  sel.innerHTML = LANGS.map((l) => `<option value="${l}" ${l === lang ? 'selected' : ''}>${l.toUpperCase()}</option>`).join('');
+  sel.addEventListener('change', (e) => setLang(e.target.value));
+}
+
+initI18n();
 initTheme();
 bindEvents();
 loadData();

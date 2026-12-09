@@ -54,7 +54,8 @@ a { color: var(--accent); }
 }
 .brand h1 { font-size: 19px; }
 .tagline { margin: 0; color: var(--muted); font-size: 13px; }
-.top-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.top-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.lang-select { width: auto; padding: 7px 8px; }
 
 /* Buttons & Formulare */
 .btn {

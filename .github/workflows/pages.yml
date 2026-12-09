@@ -1,5 +1,7 @@
 name: Katalog aktualisieren & auf GitHub Pages veröffentlichen
 
+# Veröffentlichen und Sammeln sind getrennt: Ein Push geht sofort online,
+# auch wenn gerade ein (langer) Sammel-Lauf läuft.
 on:
   push:
     branches: [main]
@@ -17,33 +19,26 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  build:
+  collect:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.collect)
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 300
+    concurrency:
+      group: collect
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-
       - name: Katalog sammeln
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.collect)
-        run: |
-          # neuesten Katalog holen (ein vorheriger Lauf kann ihn inzwischen aktualisiert haben),
-          # damit kürzlich geprüfte Apps nicht erneut geladen werden
-          git fetch --depth=1 origin main && git checkout FETCH_HEAD -- data/apps.json || true
-          node scripts/collect.js
-
+        run: node scripts/collect.js
       - name: Aktualisierten Katalog committen
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.collect)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -53,12 +48,28 @@ jobs:
           git pull --rebase origin main
           git push origin HEAD:main
 
+  build:
+    needs: collect
+    if: ${{ !cancelled() && needs.collect.result != 'failure' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # neuester Stand inkl. eben gesammeltem Katalog
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
       - name: Website zusammenstellen
         run: |
           mkdir -p _site/data
           cp -r public/. _site/
           cp data/apps.json _site/data/apps.json
-
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

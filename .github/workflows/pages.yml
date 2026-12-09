@@ -36,7 +36,11 @@ jobs:
 
       - name: Katalog sammeln
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.collect)
-        run: node scripts/collect.js
+        run: |
+          # neuesten Katalog holen (ein vorheriger Lauf kann ihn inzwischen aktualisiert haben),
+          # damit kürzlich geprüfte Apps nicht erneut geladen werden
+          git fetch --depth=1 origin main && git checkout FETCH_HEAD -- data/apps.json || true
+          node scripts/collect.js
 
       - name: Aktualisierten Katalog committen
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.collect)

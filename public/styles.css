@@ -43,16 +43,18 @@ a { color: var(--accent); }
 /* Kopfzeile */
 .topbar {
   position: sticky; top: 0; z-index: 10;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 12px 20px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 64px; padding: 10px 20px; background: color-mix(in srgb, var(--panel) 88%, transparent);
   backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
 }
-.brand { display: flex; align-items: center; gap: 12px; }
-.logo { width: 40px; height: 40px; border-radius: 10px; display: block; }
+/* Icon und Titel bilden eine vertikal zentrierte Einheit */
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand > div { min-width: 0; }
+.logo { flex: none; width: 44px; height: 44px; border-radius: 11px; display: block; align-self: center; }
+.brand h1 { font-size: 20px; line-height: 1.15; }
 .brand h1 .accent { color: #22c3f0; }
-.brand h1 { font-size: 19px; }
-.tagline { margin: 0; color: var(--muted); font-size: 13px; }
-.top-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tagline { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { display: flex; gap: 6px; align-items: center; flex: none; }
 .lang-select { width: auto; padding: 7px 8px; }
 
 /* Buttons & Formulare */
@@ -191,6 +193,10 @@ legend { margin-bottom: 6px; }
 .lb-nav:disabled { opacity: .25; cursor: default; }
 .lb-prev { left: 16px; } .lb-next { right: 16px; }
 .lb-count { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 14px; opacity: .8; }
+@media (max-width: 1180px) and (min-width: 861px) {
+  .tagline { display: none; }
+}
+
 @media (max-width: 860px) {
   .shot img { height: 260px; }
   .lightbox img { max-width: 100vw; max-height: calc(100vh - 60px); border-radius: 0; }
@@ -215,5 +221,8 @@ legend { margin-bottom: 6px; }
   .filters { position: static; max-height: none; }
   .grid { grid-template-columns: 1fr; }
   .live { flex-direction: column; }
-  .topbar { padding: 10px 12px; position: static; }
+  .topbar { padding: 12px; position: static; flex-direction: column; gap: 10px; }
+  .brand { justify-content: center; text-align: left; }
+  .tagline { white-space: normal; }
+  .top-actions { flex-wrap: wrap; justify-content: center; }
 }

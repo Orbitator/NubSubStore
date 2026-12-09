@@ -228,6 +228,7 @@ function openModal(a) {
   const m = effectiveModel(a);
   const iaps = a.iapList || [];
   const body = $('#modal-body');
+  $('#modal').dataset.id = a.trackId;
   body.innerHTML = `
     <div class="m-head">
       <img src="${esc((a.artworkUrl100 || '').replace('100x100', '200x200'))}" alt="">
@@ -243,6 +244,8 @@ function openModal(a) {
       <h3>${t('m.info')}</h3>
       <dl class="info-grid" id="m-info">${infoRows(a)}</dl>
     </div>
+
+    <div class="m-section" id="m-shots">${shotsHtml(a)}</div>
 
     <div class="m-section">
       <h3>${t('m.iaps', { n: iaps.length })}</h3>
@@ -296,10 +299,43 @@ function openModal(a) {
     refreshAfterChange();
   });
   if (!$('#modal').open) $('#modal').showModal();
-  if (!a.releaseDate || !a.currentVersionReleaseDate) fillMissingMeta(a);
+  if (!a.releaseDate || !a.currentVersionReleaseDate || a.screenshotUrls === undefined) fillMissingMeta(a);
 }
 
 const stripIndex = ({ _search, ...rest }) => rest;
+
+// Screenshot-URLs von Apple enthalten die Größe („…/392x696bb.jpg“) – beliebige Begrenzungsbox möglich
+const shotUrl = (u, box) => String(u).replace(/\/[^/]+\.(jpg|jpeg|png|webp)$/i, `/${box}x${box}bb.jpg`);
+let shotState = { list: [], i: 0 };
+
+function shotsHtml(a) {
+  if (a.screenshotUrls === undefined) return `<h3>${t('m.shots')}</h3><p class="muted">${t('m.shots.loading')}</p>`;
+  const sets = [['iPhone', a.screenshotUrls || []], ['iPad', a.ipadScreenshotUrls || []]].filter(([, l]) => l.length);
+  if (!sets.length) return `<h3>${t('m.shots')}</h3><p class="muted">${t('m.shots.none')}</p>`;
+  const tabs = sets.length > 1
+    ? `<div class="shot-tabs" role="tablist">${sets.map(([k], i) => `<button type="button" role="tab" class="shot-tab${i ? '' : ' on'}" data-set="${k}">${k}</button>`).join('')}</div>`
+    : `<span class="shot-device">${sets[0][0]}</span>`;
+  const strips = sets.map(([k, l], si) => `<div class="shots" data-set="${k}" ${si ? 'hidden' : ''}>${l.map((u, i) =>
+    `<button type="button" class="shot" data-set="${k}" data-i="${i}" aria-label="${esc(t('m.shots.open', { n: i + 1 }))}"><img src="${esc(shotUrl(u, 600))}" loading="lazy" alt=""></button>`).join('')}</div>`).join('');
+  return `<div class="shots-head"><h3>${t('m.shots')}</h3>${tabs}</div>${strips}`;
+}
+
+function openLightbox(list, i) {
+  shotState = { list, i };
+  showShot();
+  $('#lightbox').showModal();
+}
+function showShot() {
+  const { list, i } = shotState;
+  $('#lb-img').src = shotUrl(list[i], 1600);
+  $('#lb-count').textContent = `${i + 1} / ${list.length}`;
+  $('.lb-prev').disabled = i === 0;
+  $('.lb-next').disabled = i === list.length - 1;
+}
+function stepShot(d) {
+  const n = shotState.i + d;
+  if (n >= 0 && n < shotState.list.length) { shotState.i = n; showShot(); }
+}
 
 function infoRows(a) {
   const rows = [[t('m.release'), fmtDate(a.releaseDate)], [t('m.lastupdate'), fmtDate(a.currentVersionReleaseDate)]];
@@ -318,12 +354,19 @@ async function fillMissingMeta(a) {
       version: m.version || a.version || null,
       primaryGenreId: a.primaryGenreId || (m.primaryGenreId ? Number(m.primaryGenreId) : null),
       genreIds: a.genreIds?.length ? a.genreIds : (m.genreIds || []).map(Number),
+      screenshotUrls: m.screenshotUrls || [],
+      ipadScreenshotUrls: m.ipadScreenshotUrls || [],
     });
     indexApp(a);
     await db.put('apps', stripIndex(a));
     const el = document.getElementById('m-info');
     if (el && $('#modal').open) el.innerHTML = infoRows(a);
-  } catch { /* offline o. ä.: Anzeige bleibt „–“ */ }
+    const shots = document.getElementById('m-shots');
+    if (shots && $('#modal').open && $('#modal').dataset.id === String(a.trackId)) shots.innerHTML = shotsHtml(a);
+  } catch {
+    const shots = document.getElementById('m-shots');
+    if (shots && a.screenshotUrls === undefined) shots.innerHTML = `<h3>${t('m.shots')}</h3><p class="muted">${t('m.shots.none')}</p>`;
+  }
 }
 
 async function setUser(trackId, patch) {
@@ -511,6 +554,35 @@ function bindEvents() {
     openModal(state.apps.find((a) => a.trackId === Number(id)));
   });
   $('#modal').addEventListener('click', (e) => { if (e.target === $('#modal')) $('#modal').close(); });
+  $('#modal-body').addEventListener('click', (e) => {
+    const tab = e.target.closest('.shot-tab');
+    if (tab) {
+      $('#modal-body').querySelectorAll('.shot-tab').forEach((b) => b.classList.toggle('on', b === tab));
+      $('#modal-body').querySelectorAll('.shots').forEach((s) => { s.hidden = s.dataset.set !== tab.dataset.set; });
+      return;
+    }
+    const shot = e.target.closest('.shot');
+    if (!shot) return;
+    const app = state.apps.find((a) => a.trackId === Number($('#modal').dataset.id));
+    const list = shot.dataset.set === 'iPad' ? app.ipadScreenshotUrls : app.screenshotUrls;
+    openLightbox(list, Number(shot.dataset.i));
+  });
+  const lb = $('#lightbox');
+  lb.querySelector('.lb-prev').addEventListener('click', () => stepShot(-1));
+  lb.querySelector('.lb-next').addEventListener('click', () => stepShot(1));
+  lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); });
+  lb.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') stepShot(-1);
+    if (e.key === 'ArrowRight') stepShot(1);
+  });
+  let x0 = null;
+  lb.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 40) stepShot(dx < 0 ? 1 : -1);
+    x0 = null;
+  });
   $('#live-form').addEventListener('submit', onLiveSubmit);
   $('#btn-export').addEventListener('click', onExport);
   $('#file-import').addEventListener('change', onImport);
